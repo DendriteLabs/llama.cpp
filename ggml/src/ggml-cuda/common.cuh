@@ -74,11 +74,11 @@ static int ggml_cuda_env_tristate(const char * name) {
 
 // GGML_CUDA_PREFILL_OPT: the prefill paths that measured faster with byte-identical output on Hopper
 // (GGML_CUDA_GDN_L8P, GGML_CUDA_PTQ1_J128, GGML_CUDA_FWHT_MMQ with GGML_CUDA_FWHT_MMQ_GLU).
-// Unset: on for NVIDIA Hopper (cc 900-999), off elsewhere. 0 = all off, 1 = all on where each path supports the GPU.
+// Unset: on for NVIDIA Hopper+ (cc >= 900), off elsewhere. 0 = all off, 1 = all on where each path supports the GPU.
 // A per-path switch, when set, overrides this for that path.
 static bool ggml_cuda_prefill_opt(const int cc) {
     static const int env = ggml_cuda_env_tristate("GGML_CUDA_PREFILL_OPT");
-    return env >= 0 ? env == 1 : GGML_CUDA_CC_IS_NVIDIA(cc) && cc >= GGML_CUDA_CC_HOPPER && cc < 1000;
+    return env >= 0 ? env == 1 : GGML_CUDA_CC_IS_NVIDIA(cc) && cc >= GGML_CUDA_CC_HOPPER;
 }
 
 // AMD
@@ -1348,9 +1348,9 @@ int ggml_cuda_get_device();
 // too (+5.9% tg128 vs SoA on a 3060). Turing (sm_75) as well (+13.7% decode on a 2060 SUPER).
 // Ada and newer keep SOA_ISUM at one column (4070 win).
 // Lives here, after ggml_cuda_info(), because the body reads the current device's cc.
-// PQ2_0 multi-column mat-vec (mmvq-pq2_0.cuh): Ada and Hopper, plain 2D (no ids, no batch dims), 3-8 columns.
+// PQ2_0 multi-column mat-vec (mmvq-pq2_0.cuh): Ada and Hopper+, plain 2D (no ids, no batch dims), 3-8 columns.
 // Batch invariance keeps the generic kernel.
-// Smallest column count sent to the PQ2_0 multi-column kernel. On Hopper that includes the 1- and 2-column mat-vecs of
+// Smallest column count sent to the PQ2_0 multi-column kernel. On Hopper+ that includes the 1- and 2-column mat-vecs of
 // plain decode (with the bias / gate+GLU fusion in its epilogue): it needs no per-weight decode and reaches 2.3-2.9 TB/s
 // on the larger projections where the generic tall-row path stops at 1.7-2.2. Elsewhere it starts at 3 columns (not
 // measured below that). GGML_CUDA_PQ2_MC_MIN=n (n >= 1) overrides it: 3 restores the pre-Hopper range, 9 or more sends
@@ -1360,7 +1360,7 @@ static inline int ggml_cuda_pq2_mc_min(int cc) {
     if (env > 0) {
         return env;
     }
-    return cc == GGML_CUDA_CC_HOPPER ? 1 : 3;
+    return cc >= GGML_CUDA_CC_HOPPER ? 1 : 3;
 }
 
 static inline bool ggml_cuda_pq2_multicol(int ncols_dst) {
@@ -1370,7 +1370,7 @@ static inline bool ggml_cuda_pq2_multicol(int ncols_dst) {
 #else
     const int cc = ggml_cuda_info().devices[ggml_cuda_get_device()].cc;
     return !ggml_cuda_batch_invariant() && GGML_CUDA_CC_IS_NVIDIA(cc) &&
-        (cc == GGML_CUDA_CC_ADA_LOVELACE || cc == GGML_CUDA_CC_HOPPER) && ncols_dst >= ggml_cuda_pq2_mc_min(cc) && ncols_dst <= 8;
+        (cc == GGML_CUDA_CC_ADA_LOVELACE || cc >= GGML_CUDA_CC_HOPPER) && ncols_dst >= ggml_cuda_pq2_mc_min(cc) && ncols_dst <= 8;
 #endif
 }
 

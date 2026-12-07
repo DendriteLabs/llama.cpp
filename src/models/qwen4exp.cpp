@@ -569,6 +569,22 @@ llama_model_qwen4exp::graph::graph(const llama_model & model, const llm_graph_pa
     cb(cur, "result_norm", -1);
     res->t_embd = cur;
 
+    if (cparams.n_capture_layers > 0) {
+        bool final_only = true;
+        for (uint32_t c = 0; c < cparams.n_capture_layers; ++c) {
+            final_only = final_only && cparams.capture_layer_idx[c] == n_layer - 1;
+        }
+        if (final_only) {
+            ggml_tensor * cap = cur;
+            for (uint32_t c = 1; c < cparams.n_capture_layers; ++c) {
+                cap = ggml_concat(ctx0, cap, cur, 0);
+            }
+            cb(cap, "h_capture_cat", -1);
+            res->t_h_capture = cap;
+            ggml_build_forward_expand(gf, cap);
+        }
+    }
+
     cur = build_lora_mm(model.output, cur, model.output_s);
     cb(cur, "result_output", -1);
     res->t_logits = cur;

@@ -896,21 +896,21 @@ static bool ggml_cuda_mmq_pq2_j128_supported(const mmq_args & args) {
         ((args.nrows_x + 127)/128)*((args.ncols_max + 127)/128)*(args.ncols_x/QK_PQ2_0) < (int64_t(1) << 30);
 }
 
-// GGML_CUDA_PQ2_J128: 0 = off, any other integer = on (any NVIDIA sm_90+ device). Unset: on for Hopper (cc 9.x), where
-// it is validated bit-exact and faster; opt-in on Blackwell/GB10.
+// GGML_CUDA_PQ2_J128: 0 = off, any other integer = on (any NVIDIA sm_90+ device). Unset: on for Hopper+ (sm_90+,
+// including Blackwell), where it is validated bit-exact and faster.
 static bool ggml_cuda_pq2_j128_enabled(const int cc) {
     static const int env = [] {
         const char * e = getenv("GGML_CUDA_PQ2_J128");
         return e == nullptr ? -1 : (atoi(e) != 0 ? 1 : 0);
     }();
-    return env >= 0 ? env == 1 : cc >= GGML_CUDA_CC_HOPPER && cc < 1000;
+    return env >= 0 ? env == 1 : cc >= GGML_CUDA_CC_HOPPER;
 }
 
 // GGML_CUDA_PTQ1_J128: 1 = run PTQ1_0 J=128 prefill through the same kernel on NVIDIA sm_90+, 0 = off,
-// unset = follow GGML_CUDA_PREFILL_OPT.
+// unset = follow GGML_CUDA_PREFILL_OPT on Hopper; opt-in on Blackwell.
 static bool ggml_cuda_ptq1_j128_enabled(const int cc) {
     static const int env = ggml_cuda_env_tristate("GGML_CUDA_PTQ1_J128");
-    return env >= 0 ? env == 1 : ggml_cuda_prefill_opt(cc);
+    return env >= 0 ? env == 1 : (ggml_cuda_prefill_opt(cc) && cc < 1000);
 }
 
 // Same grid rule as launch_mul_mat_q for the PQ2_0 J=128 (stream-k) config on NVIDIA.

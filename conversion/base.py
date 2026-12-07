@@ -745,6 +745,7 @@ class ModelBase:
             gguf.MODEL_ARCH.QWEN35,
             gguf.MODEL_ARCH.QWEN35MOE,
             gguf.MODEL_ARCH.QWEN3NEXT,
+            gguf.MODEL_ARCH.QWEN4EXP,
         }
         if self.model_arch not in _HADAMARD_ARCHS:
             raise ValueError(
@@ -784,12 +785,18 @@ class ModelBase:
                     )
                 inverse_weight_names.append(mapped)
             else:
-                if not _HADAMARD_KINDS.fullmatch(mapped):
-                    raise ValueError(
-                        f"Hadamard tensor {record['name']!r} maps to {mapped!r}, which is not on a "
-                        "verified Hadamard-aware matmul path"
-                    )
-                weight_names.append(mapped)
+                if not mapped.endswith(".weight") and not filtered[0].endswith(".weight"):
+                    mapped += ".weight"
+                expanded = [mapped]
+                if mapped.endswith(".ffn_gate_up_exps.weight"):
+                    expanded = [mapped.replace(".ffn_gate_up_exps.", ".ffn_gate_exps."), mapped.replace(".ffn_gate_up_exps.", ".ffn_up_exps.")]
+                for mapped in expanded:
+                    if not _HADAMARD_KINDS.fullmatch(mapped):
+                        raise ValueError(
+                            f"Hadamard tensor {record['name']!r} maps to {mapped!r}, which is not on a "
+                            "verified Hadamard-aware matmul path"
+                        )
+                    weight_names.append(mapped)
 
         # --fuse-qkv writes one attn_qkv per layer, so Q, K and V must all be folded and get one name
         for bid in sorted(self._fusable_qkv_weight_layers):

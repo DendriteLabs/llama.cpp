@@ -436,7 +436,8 @@ extern "C" {
         GGML_TYPE_PTQ1_0 = 143, // Prism-private ternary, group 128
         GGML_TYPE_PQ1_0  = 144, // Prism-private Q1_0 codec at group 64
         GGML_TYPE_PQ2_0M = 145, // Prism min/max (range-scale) Q2_0, group 128, KV-only
-        GGML_TYPE_COUNT   = 146,
+        GGML_TYPE_PT3_0  = 146,
+        GGML_TYPE_COUNT   = 147,
     };
 
     // [TAG_GGML_PREC]

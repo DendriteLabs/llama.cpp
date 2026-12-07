@@ -218,6 +218,13 @@ typedef struct {
 } block_pq2_0;
 static_assert(sizeof(block_pq2_0) == sizeof(ggml_half) + QK_PQ2_0 / 4, "wrong pq2_0 block size/padding");
 
+#define QK_PT3_0 128
+typedef struct {
+    ggml_half d;
+    uint8_t qs[QK_PT3_0 * 3 / 8];
+} block_pt3_0;
+static_assert(sizeof(block_pt3_0) == sizeof(ggml_half) + QK_PT3_0 * 3 / 8, "wrong pt3_0 block size/padding");
+
 // PQ2_0M: min/max (range-scale) variant of PQ2_0, KV-cache only. Same 2-bit
 // codec (raw codes q in {0, 1, 2, 3}) but with a per-block range step
 // d = (max - min) / 3 and a per-block offset m = min, so all four levels span

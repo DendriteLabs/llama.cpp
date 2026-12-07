@@ -538,8 +538,10 @@ static void ggml_cuda_op_gated_delta_net_impl(
     // product graph (raw gates on CUDA) can take it. With K > 1 rollback snapshots (speculative decoding), one
     // sequence: the MMA kernel runs tokens [0, n - K) into a temporary state and the recurrent kernel continues
     // over the last K tokens from it, writing the K snapshot slots exactly as before.
-    // Opt in (GGML_CUDA_GDN_MMA=1) until end-to-end measurements establish defaults for each device family.
-    static const bool mma_off = getenv("GGML_CUDA_GDN_MMA") == nullptr || atoi(getenv("GGML_CUDA_GDN_MMA")) == 0;
+    // Default on for NVIDIA Hopper+ (GGML_CUDA_GDN_MMA=0 disables).
+    static const int gdn_mma_env = ggml_cuda_env_tristate("GGML_CUDA_GDN_MMA");
+    const int gdn_cc = ggml_cuda_info().devices[ctx.device].cc;
+    const bool mma_off = gdn_mma_env >= 0 ? (gdn_mma_env == 0) : !(GGML_CUDA_CC_IS_NVIDIA(gdn_cc) && gdn_cc >= GGML_CUDA_CC_HOPPER);
     const int64_t n_mma = K == 1 ? n_tokens : (n_seqs == 1 ? n_tokens - K : 0);
     if (!mma_off && n_tokens >= 64 && (kda || n_mma < 64)) {
         static bool logged_skip = false;

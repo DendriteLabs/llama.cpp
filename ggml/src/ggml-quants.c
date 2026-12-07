@@ -2,6 +2,7 @@
 #include "ggml-common.h"
 
 #include "ggml-quants.h"
+#include "ggml-pt3-lut.h"
 #include "ggml-impl.h"
 #include "ggml-cpu/ggml-cpu-impl.h"
 #include "ggml-cpu.h"
@@ -530,6 +531,31 @@ void dequantize_row_q2_0(const block_q2_0 * GGML_RESTRICT x, float * GGML_RESTRI
             const uint8_t q = (x[i].qs[byte_index] >> bit_offset) & 0x03;
             // 00=-1, 01=0, 10=+1, 11=+2
             y[i*qk + j] = ((int)q - 1) * d;
+        }
+    }
+}
+
+void dequantize_row_pt3_0(const block_pt3_0 * GGML_RESTRICT x, float * GGML_RESTRICT y, int64_t k) {
+    static const int qk = QK_PT3_0;
+
+    assert(k % qk == 0);
+
+    const int nb = k / qk;
+
+    for (int i = 0; i < nb; i++) {
+        const float d = GGML_FP16_TO_FP32(x[i].d);
+        uint8_t t[QK_PT3_0];
+
+        for (int g = 0; g < qk / 8; g++) {
+            const uint8_t * q = x[i].qs + 3 * g;
+            const uint32_t v = (uint32_t) q[0] | ((uint32_t) q[1] << 8) | ((uint32_t) q[2] << 16);
+            for (int j = 0; j < 8; j++) {
+                t[8 * g + j] = (v >> (3 * j)) & 7;
+            }
+        }
+        for (int j = 0; j < qk; j++) {
+            const int s = (t[j] << 9) | (t[(j + 1) % qk] << 6) | (t[(j + 2) % qk] << 3) | t[(j + 3) % qk];
+            y[i * qk + j] = d * pt3_lut[s];
         }
     }
 }
@@ -5807,6 +5833,10 @@ bool ggml_validate_row_data(enum ggml_type type, const void * data, size_t nbyte
         case GGML_TYPE_PQ2_0:
             {
                 VALIDATE_ROW_DATA_D_F16_IMPL(block_pq2_0, data, nb);
+            } break;
+        case GGML_TYPE_PT3_0:
+            {
+                VALIDATE_ROW_DATA_D_F16_IMPL(block_pt3_0, data, nb);
             } break;
         case GGML_TYPE_PTQ1_0:
             {

@@ -267,7 +267,7 @@ static void mul_mat_vec_pq2_0_mc_launch(const void *                            
                                         cudaStream_t                            stream,
                                         const ggml_cuda_mm_fusion_args_device & fusion) {
     if constexpr (ncols == 1) {
-        // Smaller Hopper projections need more CTAs; keep four-row reuse for the vocabulary head.
+        // Smaller Hopper+ projections need more CTAs; keep four-row reuse for the vocabulary head.
         const int cc = ggml_cuda_info().devices[ggml_cuda_get_device()].cc;
         // Opt-in split-K for the two tall ffn_down shapes on Hopper (plain mat-vec only, not the gate variant):
         // 2 rows per group, 2 warps per group, 8 warps per CTA. The K sum of a row is split in two halves, so the
@@ -279,7 +279,7 @@ static void mul_mat_vec_pq2_0_mc_launch(const void *                            
                                                              stride_col_dst, stream, fusion);
             return;
         }
-        if (cc == GGML_CUDA_CC_HOPPER && nrows_x <= 17408) {
+        if (GGML_CUDA_CC_IS_NVIDIA(cc) && cc >= GGML_CUDA_CC_HOPPER && nrows_x <= 17408) {
             mul_mat_vec_pq2_0_mc_launch_rows<ncols, 2>(vx, vy, dst, ncols_x, nrows_x, stride_row_x, stride_col_y,
                                                        stride_col_dst, stream, fusion);
             return;
