@@ -1661,7 +1661,7 @@ static void mul_mat_vec_q_switch_ncols_dst(
         return idle * 8 <= iters_wide * 2;
     };
 
-    // One-column PQ2_0 on Hopper+: the default geometry gives each row its own 128-thread CTA, and at K = 4096 every
+    // One-column PQ2_0 on Hopper: the default geometry gives each row its own 128-thread CTA, and at K = 4096 every
     // thread then decodes a single 32-element chunk, so a tall matrix becomes hundreds of thousands of tiny CTAs
     // (Bonsai 2 9B LM head, 248320 x 4096: 249 us, about 1.1 TB/s on an H200). Eight rows per CTA keep the same K
     // partition and reduction order for every row (each row's sum is bit-identical) and cut that to 121 us; the
@@ -1673,7 +1673,7 @@ static void mul_mat_vec_q_switch_ncols_dst(
         // The extended types are left on the default geometry when a gate matrix is fused (gate+up pair): there 8 rows per CTA ran slower.
         const bool ext_ok = ext && mmvq_tall_ext_type(type) && fusion.gate == nullptr;
         return (type == GGML_TYPE_PQ2_0 || ext_ok) && table_id == MMVQ_PARAMETERS_GENERIC && GGML_CUDA_CC_IS_NVIDIA(cc) &&
-               cc >= GGML_CUDA_CC_HOPPER && !has_ids && !y_soa && nrows_x >= 4096 &&
+               cc >= GGML_CUDA_CC_HOPPER && cc < GGML_CUDA_CC_BLACKWELL && !has_ids && !y_soa && nrows_x >= 4096 &&
                nrows_x % MMVQ_TALL_ROWS_PER_BLOCK == 0; // whole CTAs: rows past the end would be read, not only skipped
     };
 
